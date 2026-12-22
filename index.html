@@ -5277,6 +5277,37 @@ html[data-theme=dark] .v10-job-skor.jade, html[data-theme=dark] .v10-job-skor.sk
 .v10-job-impor textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; width: 100%; }
 .v10-job-impor .note ul { margin: 4px 0 0 18px; padding: 0; }
 
+/* ---- v10: periode aktif & pratinjau ---- */
+.ta-chip.v10-ta { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.v10-ta-status { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+.v10-ta-status svg { width: 13px; height: 13px; }
+.v10-ta.aktif .v10-ta-status { background: color-mix(in srgb, #16A34A 14%, transparent); color: #15803D; }
+.v10-ta.kunci .v10-ta-status { background: color-mix(in srgb, #D97706 16%, transparent); color: #B45309; }
+:root[data-theme="dark"] .v10-ta.aktif .v10-ta-status { color: #6EE7A0; }
+:root[data-theme="dark"] .v10-ta.kunci .v10-ta-status { color: #FBBF77; }
+.v10-ta.kunci select { border-color: #D97706; }
+.v10-pratinjau { display: flex; align-items: center; gap: 14px; padding: 13px 16px; margin: 0 0 14px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, #D97706 45%, transparent); background: color-mix(in srgb, #F59E0B 11%, var(--card, #fff)); }
+.v10-pratinjau-ik { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, #D97706 20%, transparent); color: #B45309; }
+.v10-pratinjau-ik svg { width: 19px; height: 19px; }
+.v10-pratinjau-t { flex: 1 1 auto; min-width: 0; }
+.v10-pratinjau-t b { display: block; font-size: 14.5px; }
+.v10-pratinjau-t span { display: block; font-size: 12.5px; opacity: .8; margin-top: 3px; line-height: 1.45; }
+.v10-pratinjau .btn { flex: none; }
+@media (max-width: 720px) { .v10-pratinjau { flex-wrap: wrap; } .v10-pratinjau .btn { width: 100%; justify-content: center; } }
+.v10-form-kunci { display: flex; align-items: center; gap: 8px; font-weight: 600; color: #B45309; margin-bottom: 6px; }
+.v10-form-kunci svg { width: 16px; height: 16px; flex: none; }
+.v10-hanya-baca .modal-body .input[disabled], .v10-hanya-baca .modal-body .select[disabled], .v10-hanya-baca .modal-body textarea[disabled] { opacity: 1; color: inherit; background: color-mix(in srgb, var(--line, #ddd) 25%, transparent); cursor: default; }
+/* Tombol "baru / impor / mengajar" disembunyikan selama pratinjau. */
+.v10-ta-kunci .workspace.m-school :is([data-act$="Add"], [data-act$="AddOn"], [data-act$="New"], [data-act$="new"], [data-act$="Baru"],
+  [data-act$="Tambah"], [data-act*="Import"], [data-act*="Impor"], [data-act="liveBuka"], [data-act="taskNew"], [data-act="rsAdd"],
+  [data-act="scoreNew"], [data-act="v10JobTambah"], [data-act="v10JobKpiOtomatis"], [data-act="v10JobKerjaCepat"], [data-act="genMeetings"],
+  [data-act="ajarGen"], [data-act="ajarAuto"], [data-act="materiTambah"], [data-act="pgBaru"], [data-act="pgTambah"]) { display: none !important; }
+.v10-ta-kunci .workspace.m-school .v10-job-cepat { display: none !important; }
+/* Perbaikan: teks toast peringatan sempat berwarna sama dengan latarnya (tak terbaca). */
+.toast.warn, #toast-root .toast.warn { color: #fff !important; }
+.v10-ta-kunci .workspace.m-school .v10-mati, .v10-ta-kunci .workspace.m-school [aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+
 </style>
 </head>
 <body>
@@ -5679,6 +5710,8 @@ const V10 = {
     try { V10Dash.pasang(); } catch (e) { console.error(e); }
     try { V10Planner.pasang(); } catch (e) { console.error(e); }
     try { V10Job.pasang(); } catch (e) { console.error(e); }
+    try { V10Periode.pasang(); } catch (e) { console.error(e); }
+    try { V10LihatSiswa.pasang(); } catch (e) { console.error(e); }
     try { V10Pustaka.pasang(); } catch (e) { console.error(e); }
     try { V10Fitur.pasang(); } catch (e) { console.error(e); }
     try { V10Analisa.pasangBeranda(); } catch (e) { console.error(e); }
@@ -8695,6 +8728,495 @@ const V10Job = {
       k.kpi.forEach(function (r) { out.push([x.j.activity, x.j.field, x.j.position, r.k.kode, r.k.indikator, self.t(self.JENIS[r.jenis][0], self.JENIS[r.jenis][1]), r.target, r.jenis === 'jumlah' ? (r.k.satuanKpi || '') : '%', r.real, r.capaian, r.bobot, k.kerjaSelesai, k.kerjaN, r.k.buktiKpi || '']); });
     });
     return out;
+  }
+};
+
+/* =====================================================================
+ * v10 — PERIODE AKTIF (tahun ajaran + semester)
+ *
+ * - Periode aktif diatur SEKALI (Settings: periodeTahun, periodeSemester,
+ *   periodeLingkup). Seluruh menu Sekolah langsung fokus ke periode itu:
+ *   daftar pertemuan, absen, tugas, nilai harian, deadline, agenda,
+ *   logbook, pengumuman, dst. hanya menampilkan baris dalam rentangnya.
+ * - Memilih tahun/semester lain di chip = PRATINJAU (hanya di perangkat
+ *   ini, sessionStorage). Selama pratinjau seluruh data Sekolah terkunci:
+ *   formulir tampil hanya-baca, hapus ditolak, dan setiap penulisan ke
+ *   tabel Sekolah atau aksi server Sekolah ditolak sebelum dikirim.
+ * - Tidak ada data yang dihapus atau dipindahkan; hanya tampilan.
+ * =================================================================== */
+const V10Periode = {
+  KUNCI: 'mph.v10.pratinjauPeriode',
+  /* Tabel milik mode Sekolah — dikunci selama pratinjau. */
+  TABEL_SEKOLAH: new Set(['Schedule', 'Agenda', 'Assignments', 'Logbook', 'TP', '_Kehadiran', '_Kelas', '_Siswa',
+    '_RekapSiswa', '_RiwayatSiswa', '_DaftarNilai', '_NilaiSiswa', '_Tugas', '_Pengumpulan', '_Nilai',
+    '_JobSpek', '_JobKPI', '_JobKerja', 'Deadlines', 'Jobdesc', '_Pengumuman', '_Pertemuan', '_Absen',
+    '_Pengganti', '_Ledger']),
+  /* Tabel yang disaring ke rentang periode saat halaman Sekolah digambar.
+     Rapor/Leger, roster, kelas, dan jobdesc tidak disaring di sini: semuanya
+     sudah punya pemilih tahun/semester sendiri yang mengikuti periode. */
+  FOKUS: {
+    Agenda: ['date'], Assignments: ['deadline'], Logbook: ['date'], _Kehadiran: ['date'],
+    _NilaiSiswa: ['date'], _Tugas: ['dueDate', 'assignDate'], _Nilai: ['date'], Deadlines: ['deadline'],
+    _Pengumuman: ['tanggal'], _Pertemuan: ['date'], _Absen: ['date'], _Pengganti: ['date']
+  },
+  /* Aksi server yang mengubah data Sekolah. */
+  API_SEKOLAH: new Set(['absenKodeSesi', 'absenSimpan', 'gabungSiswa', 'genMeetings', 'importFormSubs', 'latihanSimpan',
+    'ledgerFinalJalan', 'ledgerFinalLepas', 'ledgerHapusKolom', 'ledgerHapusNama', 'ledgerNamaPulihkan', 'ledgerTarik',
+    'ledgerUbahSiswa', 'materiBerkasSimpan', 'materiHapus', 'materiSimpan', 'namaSeragamkan', 'namaSiswaSimpan',
+    'nilaiImporJalan', 'pengumumanHapus', 'pengumumanKirim', 'pengumumanSimpan', 'rosterSync', 'scoreAddStudents',
+    'scoreImport', 'scoreImportManual', 'scoreNewSheet', 'scoreSet', 'taskGrade', 'tarikData', 'tarikSemua',
+    'tugasGabung', 'tugasKirimLedger', 'tugasKlasifikasi', 'tugasLedgerUlang', 'tugasRapikanMapel', 'tugasSetKomponen',
+    'undo', 'undoMassal', 'dataBereskan']),
+  _fokus: false, _rg: null, _tolakTerakhir: 0,
+
+  t(id, en) { return (typeof I18N !== 'undefined' && I18N.lang === 'en') ? en : id; },
+  sahTahun(t) { return /^\d{4}\/\d{4}$/.test(String(t || '').trim()); },
+  tahunDari(tgl) { const y = +tgl.slice(0, 4), m = +tgl.slice(5, 7); return m >= 7 ? y + '/' + (y + 1) : (y - 1) + '/' + y; },
+  semesterDari(tgl) { return +tgl.slice(5, 7) >= 7 ? SEMESTER[0] : SEMESTER[1]; },
+
+  /** Periode aktif yang diatur guru (atau tebakan dari tanggal bila belum pernah diatur). */
+  berjalan() {
+    const st = Store.settings(), hari = todayISO();
+    let t = String(st.periodeTahun || '').trim().replace(/\s*\/\s*/, '/');
+    let s = String(st.periodeSemester || '').trim();
+    const diatur = this.sahTahun(t) && SEMESTER.indexOf(s) >= 0;
+    if (!this.sahTahun(t)) {
+      const lama = String(st.tahunAktif || st.tahunAjaran || '').trim().replace(/\s*\/\s*/, '/');
+      t = this.sahTahun(lama) ? lama : this.tahunDari(hari);
+    }
+    if (SEMESTER.indexOf(s) < 0) s = SEMESTER.indexOf(String(st.semesterAktif || '')) >= 0 ? String(st.semesterAktif) : this.semesterDari(hari);
+    return { tahun: t, semester: s, diatur: diatur };
+  },
+  lingkup() { return String(Store.settings().periodeLingkup || '') === 'tahun' ? 'tahun' : 'semester'; },
+  pratinjau() {
+    try {
+      const o = JSON.parse(sessionStorage.getItem(this.KUNCI) || 'null');
+      if (!o || !o.tahun) return null;
+      const b = this.berjalan();
+      if (o.tahun === b.tahun && o.semester === b.semester) return null;
+      return o;
+    } catch (e) { return null; }
+  },
+  dilihat() { return this.pratinjau() || this.berjalan(); },
+  terkunci() { return !!this.pratinjau(); },
+  diSekolah() { try { return document.documentElement.dataset.wm === 'school' || MOD_TO_WM[App.active] === 'school'; } catch (e) { return false; } },
+  label(p) {
+    p = p || this.dilihat();
+    if (p.tahun === TA.SEMUA) return this.t('Semua tahun ajaran', 'All academic years');
+    return this.t('Semester ', '') + p.semester + (I18N.lang === 'en' ? ' term ' : ' ') + p.tahun;
+  },
+  rentang(p) {
+    p = p || this.dilihat();
+    const m = String(p.tahun || '').match(/^(\d{4})\/(\d{4})$/);
+    if (!m) return null;
+    if (this.lingkup() === 'tahun') return { dari: m[1] + '-07-01', sampai: m[2] + '-06-30' };
+    return p.semester === SEMESTER[1] ? { dari: m[2] + '-01-01', sampai: m[2] + '-06-30' } : { dari: m[1] + '-07-01', sampai: m[1] + '-12-31' };
+  },
+
+  lihat(o) {
+    const b = this.berjalan();
+    try {
+      if (!o || (o.tahun === b.tahun && o.semester === b.semester)) sessionStorage.removeItem(this.KUNCI);
+      else sessionStorage.setItem(this.KUNCI, JSON.stringify({ tahun: o.tahun, semester: o.semester }));
+    } catch (e) { }
+    this.segarkanState();
+    if (this.terkunci()) UI.toast(this.t('Pratinjau ' + this.label() + ' — hanya bisa dilihat.', 'Previewing ' + this.label() + ' — view only.'), 'warn', 3500);
+    else UI.toast(this.t('Kembali ke periode aktif: ' + this.label(), 'Back to the active period: ' + this.label()), 'ok', 2600);
+    App.refresh();
+  },
+  segarkanState() {
+    try { TA.lupakan(); } catch (e) { }
+    try {
+      const a = App.s('school');
+      if (a.rp) { a.rp.tahun = ''; a.rp.semester = ''; }
+      if (a.lg2) { a.lg2.tahun = ''; a.lg2.semester = ''; }
+      a.kinPer = '';
+    } catch (e) { }
+  },
+
+  tolak() {
+    const n = Date.now();
+    if (n - this._tolakTerakhir > 2500) {
+      this._tolakTerakhir = n;
+      UI.toast(this.t('Mode pratinjau: ' + this.label() + ' hanya bisa dilihat. Perubahan tidak disimpan — kembali ke periode aktif untuk mengubah data.',
+        'Preview mode: ' + this.label() + ' is view-only. Nothing was saved — return to the active period to edit.'), 'warn', 6000);
+      setTimeout(function () { try { App.refresh(); } catch (e) { } }, 30);
+    }
+  },
+  pesanTolak() {
+    return this.t('Mode pratinjau: data ' + this.label() + ' terkunci (hanya baca).', 'Preview mode: ' + this.label() + ' is locked (view only).');
+  },
+
+  /** Tahun yang bisa dipilih: yang punya data + yang ditambahkan + periode aktif dan tahun sebelumnya. */
+  daftarTahun() {
+    const b = this.berjalan().tahun, m = b.match(/^(\d{4})\/(\d{4})$/), ada = {};
+    TA.daftar().forEach(y => { if (this.sahTahun(y)) ada[y] = 1; });
+    ada[b] = 1;
+    if (m) ada[(+m[1] - 1) + '/' + m[1]] = 1;
+    return Object.keys(ada).sort().reverse();
+  },
+
+  /* ------------------------- chip & dialog ------------------------- */
+  chip() {
+    const v = this.dilihat(), b = this.berjalan(), kunci = this.terkunci();
+    const tahun = this.daftarTahun();
+    if (v.tahun !== TA.SEMUA && tahun.indexOf(v.tahun) < 0) tahun.unshift(v.tahun);
+    const opt = tahun.map(y => `<option value="${esc(y)}" ${y === v.tahun ? 'selected' : ''}>${esc(y)}${y === b.tahun ? ' ●' : ''}</option>`).join('');
+    return `<span class="ta-chip v10-ta ${kunci ? 'kunci' : 'aktif'}" title="${esc(this.t('Periode yang sedang dilihat. Periode aktif ditandai ●; periode lain hanya pratinjau.', 'The period in view. The active period is marked ●; other periods are preview only.'))}">
+      ${ic('school')}
+      <select class="select sm" data-chg="taTahun" aria-label="${esc(this.t('Tahun ajaran', 'Academic year'))}">${opt}<option value="${TA.SEMUA}" ${v.tahun === TA.SEMUA ? 'selected' : ''}>${esc(this.t('Semua tahun', 'All years'))}</option></select>
+      <select class="select sm" data-chg="taSemester" aria-label="Semester">${SEMESTER.map(s => `<option value="${esc(s)}" ${s === v.semester ? 'selected' : ''}>${esc(s)}${v.tahun === b.tahun && s === b.semester ? ' ●' : ''}</option>`).join('')}</select>
+      <span class="v10-ta-status">${kunci ? ic('eye') + esc(this.t('Pratinjau', 'Preview')) : ic('check') + esc(this.t('Aktif', 'Active'))}</span>
+      ${kunci ? `<button class="btn xs mod" data-act="v10PeriodeKembali">${esc(this.t('Ke periode aktif', 'Back to active'))}</button>` : ''}
+      <button class="btn xs" data-act="v10PeriodeAtur" title="${esc(this.t('Atur periode aktif', 'Set the active period'))}">${ic('settings')}</button>
+      <button class="btn xs" data-act="taBaru" title="${esc(this.t('Tambah tahun ajaran', 'Add an academic year'))}">${ic('plus')}</button>
+    </span>`;
+  },
+
+  banner() {
+    const b = this.berjalan();
+    return `<div class="v10-pratinjau" role="status">
+      <div class="v10-pratinjau-ik">${ic('eye')}</div>
+      <div class="v10-pratinjau-t"><b>${esc(this.t('Pratinjau ' + this.label() + ' — hanya bisa dilihat', 'Previewing ' + this.label() + ' — view only'))}</b>
+      <span>${esc(this.t('Data periode lalu dikunci: formulir tampil hanya-baca dan tidak ada yang bisa disimpan atau dihapus. Periode aktif: ' + this.label(b) + '.',
+      'Past-period data is locked: forms are read-only and nothing can be saved or deleted. Active period: ' + this.label(b) + '.'))}</span></div>
+      <button class="btn mod" data-act="v10PeriodeKembali">${ic('check')}${esc(this.t('Kembali ke periode aktif', 'Back to the active period'))}</button>
+    </div>`;
+  },
+
+  atur(awal) {
+    const b = this.berjalan(), v = this.dilihat();
+    const daftar = this.daftarTahun();
+    if (awal && awal.tahun && daftar.indexOf(awal.tahun) < 0) daftar.unshift(awal.tahun);
+    const isi = awal || { tahun: v.tahun === TA.SEMUA ? b.tahun : v.tahun, semester: v.semester, lingkup: this.lingkup() };
+    UI.form({
+      title: this.t('Atur periode aktif', 'Set the active period'),
+      size: 'narrow',
+      values: isi,
+      note: this.t('Diatur sekali untuk seluruh aplikasi: semua menu Sekolah, rapor, leger, laporan kinerja, dashboard, dan baris baru langsung mengikuti periode ini. Periode sebelumnya otomatis menjadi pratinjau (hanya baca).',
+        'Set once for the whole app: every School menu, report cards, ledgers, performance report, dashboard and new rows follow this period. Earlier periods become preview only (read-only).'),
+      fields: [
+        { k: 'tahun', l: this.t('Tahun ajaran', 'Academic year'), t: 'select', o: daftar, req: 1 },
+        { k: 'semester', l: 'Semester', t: 'select', o: SEMESTER, req: 1 },
+        { k: 'lingkup', l: this.t('Fokus tampilan', 'View focus'), t: 'select', full: 1,
+          o: [['semester', this.t('Satu semester (Jul–Des / Jan–Jun)', 'One semester (Jul–Dec / Jan–Jun)')], ['tahun', this.t('Satu tahun ajaran penuh (Jul–Jun)', 'The full academic year (Jul–Jun)')]] }
+      ],
+      submit: this.t('Jadikan periode aktif', 'Make it the active period'),
+      onSubmit: async (f) => {
+        const t = String(f.tahun || '').trim(), s = String(f.semester || '').trim();
+        if (!this.sahTahun(t) || SEMESTER.indexOf(s) < 0) { UI.toast(this.t('Pilih tahun ajaran dan semester.', 'Choose a year and a semester.'), 'err'); return false; }
+        const ganti = t !== b.tahun || s !== b.semester;
+        if (ganti && b.diatur) {
+          const ok = await UI.confirm(esc(this.t('Jadikan ' + this.label({ tahun: t, semester: s }) + ' periode aktif?', 'Make ' + this.label({ tahun: t, semester: s }) + ' the active period?')) +
+            '<br><small class="muted">' + esc(this.t(this.label(b) + ' akan menjadi periode lalu: tetap bisa dilihat, tetapi terkunci (tidak bisa diubah). Tidak ada data yang dihapus.',
+              this.label(b) + ' becomes a past period: still viewable but locked. No data is deleted.')) + '</small>', { ok: this.t('Ya, aktifkan', 'Yes, activate') });
+          if (!ok) return false;
+        }
+        await Store.saveSettings({ periodeTahun: t, periodeSemester: s, periodeLingkup: f.lingkup === 'tahun' ? 'tahun' : 'semester',
+          tahunAktif: t, semesterAktif: s, tahunAjaran: t, semester: s });
+        try { sessionStorage.removeItem(this.KUNCI); } catch (e) { }
+        this.segarkanState();
+        UI.toast(this.t('Periode aktif: ' + this.label({ tahun: t, semester: s }) + '. Seluruh menu sudah mengikuti.', 'Active period: ' + this.label({ tahun: t, semester: s }) + '. Every menu now follows it.'), 'ok', 4500);
+        App.refresh();
+      }
+    });
+  },
+
+  tambahTahun() {
+    const dasar = this.berjalan().tahun;
+    UI.form({
+      title: this.t('Tambah tahun ajaran', 'Add an academic year'),
+      size: 'narrow',
+      values: { tahun: Kelas.tahunBerikut(dasar), semester: SEMESTER[0], aktifkan: false },
+      fields: [
+        { k: 'tahun', l: this.t('Tahun ajaran', 'Academic year'), req: 1, ph: '2027/2028', full: 1 },
+        { k: 'semester', l: 'Semester', t: 'select', o: SEMESTER },
+        { k: 'aktifkan', l: this.t('Langsung jadikan periode aktif', 'Make it the active period now'), t: 'checkbox', full: 1 }
+      ],
+      note: this.t('Tahun baru bisa dipilih di seluruh menu Sekolah. Selama belum dijadikan periode aktif, tahun itu hanya pratinjau.',
+        'The new year can be chosen across School menus. Until it is made active it is preview only.'),
+      onSubmit: async (f) => {
+        const e = String(f.tahun || '').trim().replace(/\s*\/\s*/, '/');
+        if (!this.sahTahun(e)) { UI.toast(this.t('Tulis dalam bentuk 2027/2028.', 'Write it as 2027/2028.'), 'err'); return false; }
+        const p = e.split('/');
+        if (+p[1] !== +p[0] + 1) { UI.toast(this.t('Tahun kedua harus satu tahun sesudah yang pertama.', 'The second year must follow the first.'), 'err'); return false; }
+        const daftar = Array.from(new Set(TA.manual().concat([e])));
+        await Store.saveSettings({ tahunDaftar: JSON.stringify(daftar) });
+        TA.lupakan();
+        if (f.aktifkan === true || f.aktifkan === 'true' || f.aktifkan === 'on') {
+          setTimeout(() => this.atur({ tahun: e, semester: f.semester || SEMESTER[0], lingkup: this.lingkup() }), 60);
+          return true;
+        }
+        UI.toast(this.t('Tahun ajaran ' + e + ' ditambahkan.', 'Academic year ' + e + ' added.'), 'ok', 3000);
+        App.refresh();
+      }
+    });
+  },
+
+  /* --------------------------- pemasangan -------------------------- */
+  pasang() {
+    const self = this;
+    if (typeof TA === 'undefined' || typeof Store === 'undefined') return;
+
+    /* TA membaca periode dari sini: dilihat = pratinjau || aktif. */
+    TA._setel = function () {
+      if (this._ingat) return this._ingat;
+      const p = self.dilihat(), i = String(p.tahun).match(/^(\d{4})\s*\/\s*(\d{4})$/);
+      this._ingat = { aktif: p.tahun, semester: p.semester, rentang: i ? { dari: i[1] + '-07-01', sampai: i[2] + '-06-30' } : null };
+      return this._ingat;
+    };
+    TA.chip = function () { return self.chip(); };
+    TA.pakai = async function (a) { self.lihat({ tahun: a, semester: TA.semester() }); };
+    TA.pakaiSemester = async function (s) { self.lihat({ tahun: TA.aktif(), semester: s }); };
+    TA.baru = function () { self.tambahTahun(); };
+    /* Baris baru selalu masuk ke periode aktif. */
+    TA.untukBaris = function () { return self.berjalan().tahun; };
+    TA.lupakan();
+
+    Object.assign(ACT, {
+      v10PeriodeAtur: () => self.atur(),
+      v10PeriodeKembali: () => self.lihat(null),
+      taBaru: () => self.tambahTahun()
+    });
+    Object.assign(CHG, { taTahun: a => TA.pakai(a), taSemester: a => TA.pakaiSemester(a) });
+
+    /* Fokus: saring tabel Sekolah ke rentang periode saat halaman digambar. */
+    const all0 = Store.all;
+    Store.all = function (nama) {
+      const r = all0.apply(this, arguments);
+      if (!self._fokus || !self._rg) return r;
+      const kol = self.FOKUS[nama];
+      if (!kol) return r;
+      const rg = self._rg;
+      return r.filter(function (x) {
+        for (let i = 0; i < kol.length; i++) {
+          const v = String(x[kol[i]] || '').slice(0, 10);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v >= rg.dari && v <= rg.sampai;
+        }
+        return true;
+      });
+    };
+
+    const ref0 = App.refresh;
+    App.refresh = function () {
+      const sek = MOD_TO_WM[this.active] === 'school';
+      self._fokus = sek; self._rg = sek ? self.rentang() : null;
+      try { return ref0.apply(this, arguments); }
+      finally {
+        self._fokus = false; self._rg = null;
+        try { self.hias(sek); } catch (e) { console.error(e); }
+      }
+    };
+
+    /* Kunci tulis: Store.commit, Api.call, form, konfirmasi hapus. */
+    const c0 = Store.commit;
+    Store.commit = function (ops, opt) {
+      if (self.terkunci() && (ops || []).some(o => o && self.TABEL_SEKOLAH.has(o.sheet))) {
+        /* Penulisan latar (silent) ditolak diam-diam supaya tidak memicu
+           gambar-ulang berulang; penulisan dari tombol/formulir diberi tahu. */
+        if (!(opt && opt.silent)) self.tolak();
+        return Promise.resolve({ ok: false, error: self.pesanTolak(), pratinjau: true });
+      }
+      return c0.apply(this, arguments);
+    };
+    if (typeof Api !== 'undefined' && Api.call) {
+      const a0 = Api.call;
+      Api.call = function (aksi) {
+        if (self.terkunci() && self.API_SEKOLAH.has(aksi)) { self.tolak(); return Promise.reject(new Error(self.pesanTolak())); }
+        return a0.apply(this, arguments);
+      };
+    }
+    const f0 = UI.form;
+    UI.form = function (o) {
+      if (!o || !self.terkunci() || !self.diSekolah() || /tanda tangan|signature|cetak|print|unduh|download|ekspor|export|pdf|xlsx|excel|periode|period|tahun ajaran|academic year|pratinjau|preview/i.test(String(o.title || ''))) {
+        return f0.apply(this, arguments);
+      }
+      const m0 = o.onMount;
+      const baru = Object.assign({}, o, {
+        note: `<div class="v10-form-kunci">${ic('eye')}<span>${esc(self.pesanTolak())}</span></div>` + (o.note || ''),
+        submit: self.t('Tutup', 'Close'),
+        extraFoot: '',
+        onSubmit: () => true,
+        onChange: null,
+        onMount: function (box, m) {
+          try { m0 && m0.apply(this, arguments); } catch (e) { }
+          setTimeout(function () {
+            box.querySelectorAll('input, select, textarea, [contenteditable]').forEach(function (x) {
+              if (x.isContentEditable) x.contentEditable = 'false'; else x.disabled = true;
+            });
+            box.querySelectorAll('.modal-body button:not([data-close])').forEach(function (x) { x.disabled = true; });
+            box.classList.add('v10-hanya-baca');
+          }, 0);
+        }
+      });
+      return f0.call(this, baru);
+    };
+    const k0 = UI.confirm;
+    UI.confirm = function (html, opt) {
+      if (opt && opt.danger && self.terkunci() && self.diSekolah()) { self.tolak(); return Promise.resolve(false); }
+      return k0.apply(this, arguments);
+    };
+  },
+
+  hias(sek) {
+    const kunci = sek && this.terkunci();
+    document.body.classList.toggle('v10-ta-kunci', kunci);
+    if (!kunci) return;
+    const body = document.querySelector('#workspace .win-body');
+    if (body && !body.querySelector(':scope > .v10-pratinjau')) body.insertAdjacentHTML('afterbegin', this.banner());
+    if (!body) return;
+    /* Kendali yang langsung mengubah baris (status, centang, tombol Selesai/Hapus/Bayar)
+       dimatikan; filter, pencarian, dan tombol lihat/detail/cetak tetap jalan. */
+    const UBAH = /(done|selesai|tog|tick|centang|del|hapus|pay|bayar|save|simpan|kirim|send|tandai|terapkan|reset|tarik|sync|import|impor|arsip|pulih|restore|gabung|freeze|ubahsiswa|status)/i;
+    body.querySelectorAll('tbody [data-chg], .v10-job-kerja [data-chg], td input, td select, td textarea, .v10-job-centang').forEach(function (x) {
+      x.disabled = true; x.setAttribute('aria-disabled', 'true'); x.title = V10Periode.pesanTolak();
+    });
+    body.querySelectorAll('[data-act]').forEach(function (x) {
+      if (x.closest('.v10-pratinjau')) return;
+      if (UBAH.test(x.getAttribute('data-act') || '')) { x.disabled = true; x.classList.add('v10-mati'); x.title = V10Periode.pesanTolak(); }
+    });
+  }
+};
+
+/* =====================================================================
+ * v10 — LIHAT PORTAL SISWA (pratinjau guru, hanya lihat)
+ * Server menerbitkan token PREVIEW 15 menit untuk satu siswa
+ * (guruPratinjauSiswa, tercatat di _Log). Portal dibuka di tab baru
+ * dengan token di fragmen URL (#pratinjau=…), yang tidak terkirim ke
+ * server mana pun dan langsung dihapus oleh portal. Token itu tidak bisa
+ * dipakai untuk mengirim, absen, atau mengubah akun siswa.
+ * =================================================================== */
+const V10LihatSiswa = {
+  BAWAAN: 'https://iqbalramadoni02.github.io/students-portal/',
+  t(id, en) { return (typeof I18N !== 'undefined' && I18N.lang === 'en') ? en : id; },
+  alamatPortal() {
+    let u = '';
+    try { u = (typeof Publik !== 'undefined' && Publik.ke) ? Publik.ke('siswa') : ''; } catch (e) { u = ''; }
+    if (!u) { try { u = String((Store.settings() || {}).studentPortalUrl || '').trim(); } catch (e) { u = ''; } }
+    if (!u) { try { u = typeof PORTAL_SISWA_URL !== 'undefined' ? String(PORTAL_SISWA_URL || '') : ''; } catch (e) { u = ''; } }
+    if (!/^https:\/\//i.test(u)) u = this.BAWAAN;
+    return u.split('#')[0].split('?')[0];
+  },
+  /* Jendela dibuka SEGERA (masih di dalam klik) supaya tidak diblokir
+     peramban, lalu diarahkan setelah token terbit. */
+  async buka(data) {
+    const nomor = String(data.k || data.nomor || '').trim();
+    if (nomor.replace(/\D/g, '').length < 4) {
+      UI.toast(this.t('NIS/NISN siswa ini belum diisi, jadi portalnya belum bisa dibuka.', 'This student has no NIS/NISN yet, so the portal cannot be opened.'), 'err', 6000);
+      return false;
+    }
+    let w = null;
+    try { w = window.open('', '_blank'); } catch (e) { w = null; }
+    if (w) {
+      try {
+        w.document.write('<!doctype html><meta charset="utf-8"><title>Membuka portal…</title><body style="font:15px system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;color:#334">' +
+          this.t('Menyiapkan pratinjau portal siswa…', 'Preparing the student portal preview…') + '</body>');
+      } catch (e) { }
+    }
+    try {
+      const r = await Api.call('guruPratinjauSiswa', { nomor: nomor });
+      if (!r || !r.ok || !r.previewToken) throw new Error((r && r.error) || this.t('Token pratinjau tidak terbit.', 'No preview token was issued.'));
+      const url = this.alamatPortal() + '#pratinjau=' + encodeURIComponent(r.previewToken);
+      if (w && !w.closed) { try { w.opener = null; } catch (e) { } w.location.replace(url); }
+      else {
+        /* Peramban memblokir jendela baru: tampilkan tombol buka manual. */
+        UI.modal({
+          title: this.t('Buka portal siswa', 'Open the student portal'),
+          body: `<p>${esc(this.t('Peramban menahan jendela baru. Tekan tombol di bawah untuk membuka portal ' + (r.nama || '') + ' (hanya lihat, berlaku ' + r.menit + ' menit).', 'Your browser blocked the new window. Press the button below to open ' + (r.nama || '') + '’s portal (view only, valid ' + r.menit + ' minutes).'))}</p>
+            <a class="btn primary" target="_blank" rel="noopener noreferrer" href="${esc(url)}" data-close>${ic('eye')}${esc(this.t('Buka portal', 'Open portal'))}</a>`
+        });
+      }
+      UI.toast(this.t('Portal ' + (r.nama || 'siswa') + ' dibuka dalam mode pratinjau (hanya lihat, ' + r.menit + ' menit).', (r.nama || 'Student') + '’s portal opened in preview mode (view only, ' + r.menit + ' minutes).'), 'ok', 4500);
+      return true;
+    } catch (e) {
+      if (w && !w.closed) { try { w.close(); } catch (x) { } }
+      UI.toast(e.message || String(e), 'err', 7000);
+      return false;
+    }
+  },
+
+  siswaAktif() {
+    let rows = [];
+    try { rows = Store.all('_Siswa'); if (typeof TA !== 'undefined' && TA.saring) rows = TA.saring(rows); } catch (e) { rows = []; }
+    return rows.filter(r => String(r.status || 'Aktif') !== 'Nonaktif' && String(r.name || '').trim());
+  },
+  pilih() {
+    const rows = this.siswaAktif();
+    const kelas = Array.from(new Set(rows.map(r => String(r.className || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
+    if (!kelas.length) { UI.toast(this.t('Belum ada siswa di daftar siswa.', 'No students on the roster yet.'), 'warn'); return; }
+    const opsi = (k) => rows.filter(r => String(r.className || '').trim() === k)
+      .sort((a, b) => String(a.name).localeCompare(String(b.name), 'id'))
+      .map(r => { const n = String(r.nis || r.nisn || '').trim(); return [n, r.name + (n ? '' : ' — ' + this.t('tanpa NIS', 'no NIS'))]; });
+    const self = this;
+    UI.form({
+      title: this.t('Pratinjau portal siswa', 'Student portal preview'),
+      size: 'narrow',
+      values: { kelas: kelas[0] },
+      note: this.t('Portal dibuka di tab baru persis seperti yang dilihat siswa, tetapi hanya lihat: kirim tugas, absen, dan pengaturan akun dimatikan. Tautan berlaku 15 menit, tidak memakai sandi siswa, dan tercatat di log.',
+        'The portal opens in a new tab exactly as the student sees it, but view only: submitting, attendance and account settings are disabled. The link lasts 15 minutes, uses no student password, and is logged.'),
+      fields: [
+        { k: 'kelas', l: this.t('Kelas', 'Class'), t: 'select', o: kelas, req: 1 },
+        { k: 'siswa', l: this.t('Siswa', 'Student'), t: 'select', o: opsi(kelas[0]), req: 1, full: 1 }
+      ],
+      submit: this.t('Buka portal (hanya lihat)', 'Open portal (view only)'),
+      onMount(box) {
+        const k = box.querySelector('[name=kelas]'), s = box.querySelector('[name=siswa]');
+        if (k && s) k.addEventListener('change', () => {
+          s.innerHTML = opsi(k.value).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+        });
+      },
+      onSubmit: (f) => self.buka({ nomor: f.siswa })
+    });
+  },
+
+  /* Tombol "Lihat portal" di samping setiap tombol reset akun & detail siswa. */
+  hias() {
+    const ws = document.getElementById('workspace');
+    if (!ws) return;
+    const lbl = this.t('Lihat portal', 'View portal');
+    ws.querySelectorAll('[data-act="akunSalinLink"][data-nis], [data-act="rsDetail"][data-nis]').forEach(b => {
+      const baris = b.closest('tr, li, .card') || b.parentNode;
+      if (baris && baris.querySelector('[data-act="v10LihatSiswa"]')) return;
+      const k = b.getAttribute('data-nis') || '';
+      if (k.replace(/\D/g, '').length < 4) return;
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'btn xs';
+      x.dataset.act = 'v10LihatSiswa'; x.dataset.k = k;
+      x.title = this.t('Lihat portal siswa ini (hanya lihat)', 'View this student’s portal (view only)');
+      x.innerHTML = ic('eye') + esc(lbl);
+      b.insertAdjacentElement('afterend', x); b.insertAdjacentText('afterend', ' ');
+    });
+  },
+
+  pasang() {
+    const self = this;
+    Object.assign(ACT, {
+      v10LihatSiswa: (d) => { self.buka(d); },
+      v10LihatSiswaPilih: () => self.pilih()
+    });
+    const tombol = () => `<button class="btn" data-act="v10LihatSiswaPilih" title="${esc(self.t('Buka portal siswa dalam mode hanya lihat', 'Open a student portal in view-only mode'))}">${ic('eye')}${esc(self.t('Lihat portal siswa', 'View student portal'))}</button>`;
+    ['akunsiswa', 'papansiswa'].forEach(k => {
+      const v = VIEWS.school && VIEWS.school[k];
+      if (!v) return;
+      const a0 = v.actions;
+      v.actions = function () { return tombol() + (a0 ? a0.apply(this, arguments) : ''); };
+    });
+    /* Daftar akun dimuat dari server setelah halaman tergambar, jadi tombol
+       baris dipasang juga saat isi #workspace berubah (dengan jeda kecil). */
+    let jadwal = 0;
+    try {
+      new MutationObserver(function () {
+        if (jadwal) return;
+        jadwal = setTimeout(function () { jadwal = 0; try { if (MOD_TO_WM[App.active] === 'school') self.hias(); } catch (e) { } }, 60);
+      }).observe(document.getElementById('workspace') || document.body, { childList: true, subtree: true });
+    } catch (e) { }
+    const r0 = App.refresh;
+    App.refresh = function () {
+      const h = r0.apply(this, arguments);
+      try { if (MOD_TO_WM[this.active] === 'school') self.hias(); } catch (e) { }
+      return h;
+    };
   }
 };
 
