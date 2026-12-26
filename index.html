@@ -5677,6 +5677,11 @@ html:not([data-wm="finance"]) #v10-mask-btn { display: none; }
 .v10-cd-skor li b{font-size:.82rem;line-height:1.2;color:inherit}
 .v10-bl-sampul.besar{aspect-ratio:16/7.5}
 .v10-buka{text-decoration:none}
+.v10-job-grup{border:1px solid var(--line,#e5e7eb);border-radius:12px;padding:8px 10px;margin-top:8px}
+.v10-job-grup-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+.v10-job-grup-h b{flex:1;min-width:180px;font-size:.92rem}
+.v10-job-grup-k{padding:4px 2px}
+.v10-job-kerja li.luar-periode{opacity:.55}
 
 </style>
 </head>
@@ -8550,18 +8555,20 @@ const V10Job = {
     else {
       const dinilai = daftar.filter(function (w) { return w.statusKerja === 'Selesai' || (w.tenggatTgl && w.tenggatTgl < hari); });
       const tepat = dinilai.filter(function (w) { return w.statusKerja === 'Selesai' && (!w.tenggatTgl || !w.selesaiTgl || w.selesaiTgl <= w.tenggatTgl); });
-      real = dinilai.length ? Math.round(tepat.length / dinilai.length * 1000) / 10 : 0;
+      /* belum ada kerja yang selesai / jatuh tempo → ketepatan waktu belum bisa dinilai (tidak ikut rata-rata) */
+      real = dinilai.length ? Math.round(tepat.length / dinilai.length * 1000) / 10 : null;
     }
-    const capaian = Math.min(100, Math.round(real / target * 1000) / 10);
-    return { k: k, jenis: jenis, global: global, target: target, real: Math.round(real * 100) / 100, capaian: capaian, n: daftar.length, selesai: sel.length, bobot: Number(k.kpiBobot) > 0 ? Number(k.kpiBobot) : 1 };
+    const capaian = real == null ? null : Math.min(100, Math.round(real / target * 1000) / 10);
+    return { k: k, jenis: jenis, global: global, target: target, real: real == null ? null : Math.round(real * 100) / 100, capaian: capaian, n: daftar.length, selesai: sel.length, bobot: Number(k.kpiBobot) > 0 ? Number(k.kpiBobot) : 1 };
   },
   hitungJob: function (j, p) {
     const self = this, K = this.kpi(j.id), W = this.kerja(j.id), hari = this.hariIni();
     const rows = K.map(function (k) { return self.hitungKpi(k, W, p); });
-    const sb = rows.reduce(function (a, r) { return a + r.bobot; }, 0);
+    const ada = rows.filter(function (r) { return r.capaian != null; });
+    const sb = ada.reduce(function (a, r) { return a + r.bobot; }, 0);
     const aktif = W.filter(function (w) { return w.statusKerja !== 'Batal' && self.dalam(w, p); });
     return {
-      j: j, kpi: rows, ada: rows.length > 0, capaian: sb ? Math.round(rows.reduce(function (a, r) { return a + r.capaian * r.bobot; }, 0) / sb * 10) / 10 : null,
+      j: j, kpi: rows, ada: rows.length > 0, capaian: sb ? Math.round(ada.reduce(function (a, r) { return a + r.capaian * r.bobot; }, 0) / sb * 10) / 10 : (rows.length ? 0 : null),
       kerja: W, kerjaN: aktif.length, kerjaSelesai: aktif.filter(function (w) { return w.statusKerja === 'Selesai'; }).length,
       telat: aktif.filter(function (w) { return w.statusKerja !== 'Selesai' && w.tenggatTgl && w.tenggatTgl < hari; }).length,
       tanpaKpi: aktif.filter(function (w) { return !w.kpiId; }).length
@@ -8635,8 +8642,15 @@ const V10Job = {
       return { key: o[0], label: o[1], dari: o[2], sampai: o[3] };
     } catch (e) { return null; }
   },
+  sinkronSemua: function () {
+    const self = this;
+    if (this._sinkronAkhir && Date.now() - this._sinkronAkhir < 60000) return;
+    this._sinkronAkhir = Date.now();
+    setTimeout(async function () { for (const j of self.jobs()) { try { await self.sinkronProgres(j.id); } catch (e) { } } }, 400);
+  },
   render: function () {
     const self = this, st = App.s('v10job'), p = this.periode(), hari = this.hariIni();
+    this.sinkronSemua();
     st.buka = st.buka || {};
     let semua = this.jobs().map(function (j) { return self.hitungJob(j, p); });
     const q = this.norm(st.q || ''), f = st.f || '';
@@ -8698,8 +8712,8 @@ const V10Job = {
       x.kpi.map(function (r) {
         const sat = r.jenis === 'jumlah' ? (r.k.satuanKpi || '') : '%';
         return '<tr><td><b>' + esc(r.k.kode || '—') + '</b></td><td>' + esc(r.k.indikator) + (r.k.buktiKpi ? '<div class="mini muted">' + esc(self.t('Bukti: ', 'Evidence: ') + r.k.buktiKpi) + '</div>' : '') + '</td><td class="mini">' + esc(self.t(self.JENIS[r.jenis][0], self.JENIS[r.jenis][1])) + '</td>' +
-          '<td class="num">' + esc(self.fmt(r.target) + ' ' + sat) + '</td><td class="num">' + esc(self.fmt(r.real) + ' ' + sat) + '<div class="mini muted">' + r.selesai + '/' + r.n + ' ' + esc(self.t('kerja', 'work')) + (r.global ? ' · ' + esc(self.t('semua kerja', 'all work')) : '') + '</div></td>' +
-          '<td style="min-width:120px">' + self.bar(r.capaian) + '<b class="mini">' + self.fmt(r.capaian) + '%</b></td><td class="num">' + r.bobot + '</td>' +
+          '<td class="num">' + esc(self.fmt(r.target) + ' ' + sat) + '</td><td class="num">' + (r.real == null ? '—' : esc(self.fmt(r.real) + ' ' + sat)) + '<div class="mini muted">' + r.selesai + '/' + r.n + ' ' + esc(self.t('kerja', 'work')) + (r.global ? ' · ' + esc(self.t('semua kerja', 'all work')) : '') + '</div></td>' +
+          '<td style="min-width:120px">' + (r.capaian == null ? '<span class="mini muted">' + esc(self.t('belum ada kerja jatuh tempo', 'nothing due yet')) + '</span>' : self.bar(r.capaian) + '<b class="mini">' + self.fmt(r.capaian) + '%</b>') + '</td><td class="num">' + r.bobot + '</td>' +
           '<td class="nowrap"><button class="btn xs" data-act="v10JobKpiForm" data-job="' + idj + '" data-id="' + esc(r.k.id) + '" aria-label="' + esc(self.t('Ubah KPI', 'Edit KPI')) + '">' + ic('edit') + '</button><button class="btn xs danger" data-act="v10JobKpiHapus" data-job="' + idj + '" data-id="' + esc(r.k.id) + '" aria-label="' + esc(self.t('Hapus KPI', 'Delete KPI')) + '">' + ic('trash') + '</button></td></tr>';
       }).join('') + '</tbody></table></div>' + (x.kerjaN ? '' : '<p class="mini muted" style="margin:6px 0 0">' + esc(this.t('Belum ada daftar kerja — capaian KPI masih 0%. Tambahkan kerja di bawah lalu centang yang selesai.', 'No work items yet — KPI achievement is 0%. Add work below and tick what is done.')) + '</p>') : '<div class="note warn">' + esc(this.t('Jobdesc ini belum punya KPI. Tambahkan minimal satu indikator yang terukur (target & cara hitung).', 'This duty has no KPI yet. Add at least one measurable indicator (target & measure).')) + '</div>';
     b += '</section>';
@@ -8708,7 +8722,7 @@ const V10Job = {
       '<form class="v10-job-cepat" data-job="' + idj + '" onsubmit="return false"><input class="input" name="judul" maxlength="160" placeholder="' + esc(this.t('Tambah kerja, mis. "Rapat koordinasi LLC"', 'Add work, e.g. "Coordination meeting"')) + '">' +
       '<select class="select" name="kpiId"><option value="">' + esc(this.t('— KPI —', '— KPI —')) + '</option>' + opsiKpi + '</select><input class="input" type="date" name="tenggatTgl" aria-label="' + esc(this.t('Tenggat', 'Due')) + '">' +
       '<button class="btn sm primary" data-act="v10JobKerjaCepat" data-job="' + idj + '">' + ic('plus') + esc(this.t('Tambah', 'Add')) + '</button></form>';
-    b += x.kerja.length ? '<ul class="v10-job-kerja">' + x.kerja.map(function (w) {
+    const barisKerja = function (w) {
       const k = x.kpi.filter(function (r) { return r.k.id === w.kpiId; })[0];
       const sel = w.statusKerja === 'Selesai', batal = w.statusKerja === 'Batal', telat = !sel && !batal && w.tenggatTgl && w.tenggatTgl < hari;
       return '<li class="' + (sel ? 'sel' : '') + (batal ? ' batal' : '') + '"><button type="button" class="v10-job-centang' + (sel ? ' on' : '') + '" data-act="v10JobKerjaCentang" data-id="' + esc(w.id) + '" aria-pressed="' + sel + '" aria-label="' + esc(sel ? self.t('Tandai belum selesai', 'Mark not done') : self.t('Tandai selesai', 'Mark done')) + '">' + (sel ? ic('check') : '') + '</button>' +
@@ -8717,7 +8731,15 @@ const V10Job = {
           sel && w.selesaiTgl ? esc(self.t('selesai ', 'done ') + fmtDate(w.selesaiTgl)) : '', Number(w.kontribusi) > 1 ? esc('×' + w.kontribusi) : '',
           w.buktiUrl ? (/^https?:\/\//i.test(w.buktiUrl) ? '<a href="' + esc(w.buktiUrl) + '" target="_blank" rel="noopener">' + esc(self.t('bukti', 'evidence')) + '</a>' : esc(w.buktiUrl)) : ''].filter(Boolean).join(' · ') + '</small></div>' +
         '<span class="nowrap"><button class="btn xs" data-act="v10JobKerjaForm" data-job="' + idj + '" data-id="' + esc(w.id) + '" aria-label="' + esc(self.t('Ubah', 'Edit')) + '">' + ic('edit') + '</button><button class="btn xs danger" data-act="v10JobKerjaHapus" data-job="' + idj + '" data-id="' + esc(w.id) + '" aria-label="' + esc(self.t('Hapus', 'Delete')) + '">' + ic('trash') + '</button></span></li>';
-    }).join('') + '</ul>' : '<div class="mini muted">' + esc(this.t('Belum ada daftar kerja.', 'No work items yet.')) + '</div>';
+    };
+    const pPer = this.periode();
+    const grupKerja = x.kpi.map(function (r) { return { r: r, w: x.kerja.filter(function (w) { return w.kpiId === r.k.id; }) }; });
+    const tanpa = x.kerja.filter(function (w) { return !x.kpi.some(function (r) { return r.k.id === w.kpiId; }); });
+    b += x.kerja.length ? grupKerja.map(function (g) {
+      const luar = g.w.filter(function (w) { return !self.dalam(w, pPer); }).length;
+      return '<div class="v10-job-grup"><div class="v10-job-grup-h"><span class="badge">' + esc(g.r.k.kode || 'KPI') + '</span><b>' + esc(g.r.k.indikator) + '</b><span class="mini muted">' + g.r.selesai + '/' + g.r.n + ' ' + esc(self.t('selesai', 'done')) + (g.r.capaian == null ? '' : ' · ' + self.fmt(g.r.capaian) + '%') + (luar ? ' · ' + esc(self.t(luar + ' kerja di luar periode yang dipilih', luar + ' outside the selected period')) : '') + '</span></div>' +
+        (g.w.length ? '<ul class="v10-job-kerja">' + g.w.map(function (w) { return self.dalam(w, pPer) ? barisKerja(w) : barisKerja(w).replace('<li class="', '<li class="luar-periode '); }).join('') + '</ul>' : '<div class="mini muted v10-job-grup-k">' + esc(g.r.global ? self.t('Belum ada kerja khusus — KPI ini sementara mengukur seluruh daftar kerja. Tambahkan kerja dan pilih KPI ' + (g.r.k.kode || '') + '.', 'No dedicated work — this KPI measures all work for now. Add work and choose KPI ' + (g.r.k.kode || '') + '.') : self.t('Belum ada kerja.', 'No work yet.')) + '</div>') + '</div>';
+    }).join('') + (tanpa.length ? '<div class="v10-job-grup"><div class="v10-job-grup-h"><span class="badge b-amber">' + esc(self.t('Tanpa KPI', 'No KPI')) + '</span><b>' + esc(self.t('Kerja belum ditautkan ke KPI', 'Work not linked to a KPI')) + '</b></div><ul class="v10-job-kerja">' + tanpa.map(barisKerja).join('') + '</ul></div>' : '') : '<div class="mini muted">' + esc(this.t('Belum ada daftar kerja.', 'No work items yet.')) + '</div>';
     b += '</section></div>';
     return '<article class="card v10-job buka">' + kepala + b + '</article>';
   },
@@ -8906,6 +8928,7 @@ const V10Job = {
     const STATUS = { rencana: 'Rencana', planned: 'Rencana', proses: 'Proses', progress: 'Proses', 'in progress': 'Proses', selesai: 'Selesai', done: 'Selesai', batal: 'Batal', cancelled: 'Batal' };
     const jobAda = this.jobs();
     const ringkas = { jobBaru: 0, jobUbah: 0, kpiBaru: 0, kpiUbah: 0, kerjaBaru: 0, kerjaUbah: 0, spek: 0 };
+    const dipakai = {}, daftarUbah = [], daftarBaru = [];
     daftar.forEach(function (x, n) {
       const nomor = '#' + (n + 1);
       if (!x || typeof x !== 'object') { galat.push(nomor + ': ' + self.t('bukan objek', 'not an object')); return; }
@@ -8913,7 +8936,15 @@ const V10Job = {
       if (!kegiatan) { galat.push(nomor + ': ' + self.t('"kegiatan" wajib diisi', '"kegiatan" is required')); return; }
       const bidang = String(ambil(x, ['bidang', 'field'])).trim();
       let job = x.id ? Store.get('Jobdesc', String(x.id)) : null;
-      if (!job) job = jobAda.filter(function (j) { return self.norm(j.activity) === self.norm(kegiatan) && (!bidang || !j.field || self.norm(j.field) === self.norm(bidang)); })[0] || null;
+      if (!job) {
+        /* cocokkan: kegiatan + bidang persis → kegiatan saja (bila hanya satu & belum dipakai) → bidang sama + nama kegiatan saling memuat */
+        const k = self.norm(kegiatan), b = self.norm(bidang), bebas = function (j) { return !dipakai[j.id]; };
+        const sama = jobAda.filter(function (j) { return self.norm(j.activity) === k && bebas(j); });
+        job = sama.filter(function (j) { return !b || !j.field || self.norm(j.field) === b; })[0] || (sama.length === 1 && !jobAda.some(function (j) { return self.norm(j.activity) === k && j.id !== sama[0].id; }) ? sama[0] : null);
+        if (!job && b) { const mirip = jobAda.filter(function (j) { const a = self.norm(j.activity); return bebas(j) && self.norm(j.field) === b && a && (a.indexOf(k) >= 0 || k.indexOf(a) >= 0); }); if (mirip.length === 1) job = mirip[0]; }
+      }
+      if (job) { dipakai[job.id] = 1; daftarUbah.push(kegiatan + (bidang ? ' (' + bidang + ')' : '') + (self.norm(job.activity) !== self.norm(kegiatan) ? ' → "' + job.activity + '"' : '')); }
+      else daftarBaru.push(kegiatan + (bidang ? ' (' + bidang + ')' : ''));
       const rowJob = {};
       const isi = function (k, v) { if (v !== '' && v !== undefined) rowJob[k] = v; };
       isi('activity', kegiatan); isi('field', bidang); isi('position', String(ambil(x, ['posisi', 'position', 'jabatan']))); isi('period', String(ambil(x, ['periode', 'period'])));
@@ -8967,6 +8998,8 @@ const V10Job = {
         else { ops.push({ op: 'create', sheet: '_JobKerja', row: Object.assign({ id: uid() }, row) }); ringkas.kerjaBaru++; }
       });
     });
+    if (daftarBaru.length) peringatan.unshift(self.t('Akan DIBUAT BARU (tidak cocok dengan jobdesc yang ada — cek ejaan kegiatan/bidang bila seharusnya memperbarui): ', 'Will be CREATED (no matching duty — check activity/field spelling if these should update): ') + daftarBaru.join('; '));
+    if (daftarUbah.length) peringatan.unshift(self.t('Akan DIPERBARUI: ', 'Will UPDATE: ') + daftarUbah.join('; '));
     return { galat: galat, peringatan: peringatan, ops: ops, ringkas: ringkas, n: daftar.length };
   },
   impor: function () {
@@ -9115,7 +9148,7 @@ const V10Job = {
           return k.kpi.map(function (r, n) {
             const sat = r.jenis === 'jumlah' ? (r.k.satuanKpi || '') : '%';
             return '<tr>' + (n === 0 ? '<td rowspan="' + k.kpi.length + '"><b>' + esc(x.j.activity) + '</b><div class="mini muted">' + esc([x.j.field, x.j.position].filter(Boolean).join(' · ')) + '</div><div class="mini"><b class="' + warna(k.capaian) + '-t">' + esc(self.t('Capaian jobdesc ', 'Duty achievement ') + self.fmt(k.capaian) + '%') + '</b></div></td>' : '') +
-              '<td>' + esc((r.k.kode ? r.k.kode + ' · ' : '') + r.k.indikator) + '</td><td class="num">' + esc(self.fmt(r.target) + ' ' + sat) + '</td><td class="num">' + esc(self.fmt(r.real) + ' ' + sat) + '</td><td style="min-width:120px">' + self.bar(r.capaian) + '<b class="mini">' + self.fmt(r.capaian) + '%</b></td>' +
+              '<td>' + esc((r.k.kode ? r.k.kode + ' · ' : '') + r.k.indikator) + '</td><td class="num">' + esc(self.fmt(r.target) + ' ' + sat) + '</td><td class="num">' + esc((r.real == null ? '—' : self.fmt(r.real) + ' ' + sat)) + '</td><td style="min-width:120px">' + self.bar(r.capaian) + '<b class="mini">' + self.fmt(r.capaian) + '%</b></td>' +
               (n === 0 ? '<td class="num" rowspan="' + k.kpi.length + '">' + k.kerjaSelesai + '/' + k.kerjaN + '</td>' : '') + '</tr>';
           }).join('');
         }).join('') + '</tbody></table></div>' : UI.empty(this.t('Belum ada jobdesc di periode ini', 'No duties in this period'))) + '</div>';
@@ -9135,7 +9168,7 @@ const V10Job = {
         return k.kpi.map(function (r, n) {
           const sat = r.jenis === 'jumlah' ? (r.k.satuanKpi || '') : '%';
           return '<tr>' + (n === 0 ? '<td rowspan="' + k.kpi.length + '"><b>' + e(x.j.activity) + '</b><br><span class="note">' + e([x.j.field, x.j.position].filter(Boolean).join(' · ')) + '</span><br><span class="note">' + e(self.t('Capaian ', 'Achievement ') + k.capaian + '% · ' + self.t('kerja selesai ', 'work done ') + k.kerjaSelesai + '/' + k.kerjaN) + '</span></td>' : '') +
-            '<td>' + e((r.k.kode ? r.k.kode + ' · ' : '') + r.k.indikator) + '</td><td class="c">' + e(self.fmt(r.target) + ' ' + sat) + '</td><td class="c">' + e(self.fmt(r.real) + ' ' + sat) + '</td><td class="c"><b>' + self.fmt(r.capaian) + '%</b></td><td>' + e(r.k.buktiKpi || '') + '</td></tr>';
+            '<td>' + e((r.k.kode ? r.k.kode + ' · ' : '') + r.k.indikator) + '</td><td class="c">' + e(self.fmt(r.target) + ' ' + sat) + '</td><td class="c">' + e((r.real == null ? '—' : self.fmt(r.real) + ' ' + sat)) + '</td><td class="c"><b>' + self.fmt(r.capaian) + '%</b></td><td>' + e(r.k.buktiKpi || '') + '</td></tr>';
         }).join('');
       }).join('') + '</tbody></table>';
     /* daftar kerja selesai (bukti) */
@@ -11804,7 +11837,7 @@ const V10Tenggat = {
     } else if (sheet === '_JobKerja') {
       const w = Store.get('_JobKerja', id); if (!w) return;
       const done = w.statusKerja !== 'Selesai';
-      await Store.commit([{ op: 'update', sheet: '_JobKerja', id: id, row: { statusKerja: done ? 'Selesai' : 'Dikerjakan', selesaiTgl: done ? todayISO() : '' } }]);
+      await Store.commit([{ op: 'update', sheet: '_JobKerja', id: id, row: { statusKerja: done ? 'Selesai' : 'Proses', selesaiTgl: done ? todayISO() : '' } }]);
       try { if (typeof V10Job !== 'undefined' && V10Job.sinkronProgres) V10Job.sinkronProgres(w.jobId); } catch (e) { }
     }
     App.refresh();
