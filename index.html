@@ -8636,7 +8636,8 @@ const V10Job = {
     const st = App.s('v10job');
     try {
       const ops = Kinerja.pilihan();
-      const k = st.per && (st.per === 'semua' || ops.some(function (o) { return o[0] === st.per; })) ? st.per : Kinerja.periode().key;
+      /* bawaan: sepanjang masa jobdesc — KPI & progres dihitung dari SEMUA kerja jobdesc (sama dengan kolom Progres di sheet) */
+      const k = st.per && (st.per === 'semua' || ops.some(function (o) { return o[0] === st.per; })) ? st.per : 'semua';
       if (k === 'semua') return null;
       const o = ops.filter(function (x) { return x[0] === k; })[0] || ops[0];
       return { key: o[0], label: o[1], dari: o[2], sampai: o[3] };
@@ -8664,7 +8665,7 @@ const V10Job = {
     const rata = berKpi.length ? Math.round(berKpi.reduce(function (a, h) { return a + h.capaian; }, 0) / berKpi.length) : null;
     const nKpi = total.reduce(function (a, h) { return a + h.kpi.length; }, 0);
     const kerjaN = total.reduce(function (a, h) { return a + h.kerjaN; }, 0), kerjaS = total.reduce(function (a, h) { return a + h.kerjaSelesai; }, 0), telat = total.reduce(function (a, h) { return a + h.telat; }, 0);
-    let opsiPer = '<option value="semua"' + (!p ? ' selected' : '') + '>' + esc(this.t('Semua waktu', 'All time')) + '</option>';
+    let opsiPer = '<option value="semua"' + (!p ? ' selected' : '') + '>' + esc(this.t('Sepanjang masa jobdesc (semua kerja)', 'Whole duty period (all work)')) + '</option>';
     try { opsiPer += Kinerja.pilihan().map(function (o) { return '<option value="' + esc(o[0]) + '"' + (p && o[0] === p.key ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); } catch (e) { }
     const kartu = function (lbl, val, sub, cls) { return '<div class="stat ' + (cls || '') + '"><small>' + esc(lbl) + '</small><b>' + val + '</b>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</div>'; };
     let h = '<div class="toolbar v10-job-alat"><select class="select" data-chg="v10JobPer" aria-label="' + esc(this.t('Periode', 'Period')) + '">' + opsiPer + '</select>' +
