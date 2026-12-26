@@ -5682,6 +5682,22 @@ html:not([data-wm="finance"]) #v10-mask-btn { display: none; }
 .v10-job-grup-h b{flex:1;min-width:180px;font-size:.92rem}
 .v10-job-grup-k{padding:4px 2px}
 .v10-job-kerja li.luar-periode{opacity:.55}
+/* Warna: LIBUR = merah; deadline & pekerjaan = selain merah */
+.v10-pl-m-sel.libur{background:#FEE2E2 !important}
+.v10-pl-m-sel.libur .no,.v10-pl-m-sel.libur>span:first-child{color:#B91C1C;font-weight:700}
+.v10-pl-p-sel.libur{background:#FEE2E2;box-shadow:inset 0 0 0 1.5px #F87171}
+.v10-pl-p-sel.libur .no{color:#B91C1C;font-weight:700}
+.v10-pl-leg i.telat,.v10-pl-p-sel .judul i.telat,.v10-pl-p-chip i.telat{background:#EA580C !important}
+.v10-badge-libur{background:#FEE2E2 !important;color:#B91C1C !important;border-color:#FCA5A5 !important}
+.v10-badge-libur svg{width:12px;height:12px;margin-right:3px;vertical-align:-2px}
+.v10-dl-item.tinggi{border-left-color:#EA580C}
+.v10-dl-item.telat{background:color-mix(in srgb,#FFEDD5 55%,var(--card,#fff))}
+.v10-dl-hari.telat{border-left-color:#EA580C}
+.v10-dl-chip.tinggi{background:#FFEDD5;color:#9A3412}
+.v10-dl-sel.akhirpekan{background:var(--soft,#f8fafc)}
+.v10-dl-sel.libur{background:#FEE2E2;border-color:#FCA5A5}
+.v10-dl-sel.libur header b{color:#B91C1C}
+.v10-cd-diag>li.kritis{border-color:#EA580C}
 
 </style>
 </head>
@@ -6101,6 +6117,7 @@ const V10 = {
     try { V10Cerdas.pasang(); } catch (e) { console.error(e); }
     try { V10Belajar.pasang(); } catch (e) { console.error(e); }
     try { V10Kalender.pasang(); } catch (e) { console.error(e); }
+    try { V10LiburImpor.pasang(); } catch (e) { console.error(e); }
     try { V10Hasil.pasang(); } catch (e) { console.error(e); }
     try { V10Apresiasi.pasang(); } catch (e) { console.error(e); }
     try { V10Analisa.pasangBeranda(); } catch (e) { console.error(e); }
@@ -7946,14 +7963,14 @@ const V10Dash = {
  * ========================================================================= */
 const V10Planner = {
   cache: {},
-  WARNA: { hijau: '#BEF65A', kuning: '#FDCF4B', oranye: '#FDAF52', biru: '#91BAFE', ungu: '#C9B8FD', merah: '#FBB1C4', abu: '#E4E6EC' },
+  WARNA: { hijau: '#BEF65A', kuning: '#FDCF4B', oranye: '#FDAF52', biru: '#91BAFE', ungu: '#C9B8FD', merah: '#FBB1C4', abu: '#E4E6EC', libur: '#F87171', tosca: '#7DD3C0' },
   WARNA_NAMA: { hijau: ['Hijau', 'Green'], kuning: ['Kuning', 'Yellow'], oranye: ['Oranye', 'Orange'], biru: ['Biru', 'Blue'], ungu: ['Ungu', 'Purple'], merah: ['Merah muda', 'Pink'] },
   KAT: {
     deadline: ['Deadline dinas', 'Official deadline', 'oranye'], tugas: ['Tenggat tugas siswa', 'Student task due', 'kuning'], agenda: ['Agenda & kegiatan', 'Events', 'biru'],
     pengumuman: ['Ujian & pengumuman', 'Exams & notices', 'ungu'], jobdesc: ['Jobdesc', 'Job duties', 'hijau'],
     project: ['Project', 'Projects', 'biru'], tutor: ['Sesi tutor', 'Tutor sessions', 'kuning'], followup: ['Follow-up leads', 'Lead follow-ups', 'oranye'], bayar: ['Pembayaran masuk', 'Payments in', 'hijau'],
     cicilan: ['Cicilan', 'Installments', 'oranye'], tagihan: ['Tagihan rutin', 'Recurring bills', 'kuning'], masuk: ['Pemasukan', 'Income', 'hijau'],
-    libur: ['Hari libur', 'Holiday', 'abu'], catatan: ['Catatan pengingat', 'Reminder notes', 'merah'], manual: ['Rencana saya', 'My plans', 'biru']
+    libur: ['Hari libur', 'Holiday', 'libur'], catatan: ['Catatan pengingat', 'Reminder notes', 'abu'], manual: ['Rencana saya', 'My plans', 'biru']
   },
   BLN: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'],
   BLN_EN: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
@@ -8153,7 +8170,7 @@ const V10Planner = {
       const multi = diBulan && isi.length > 1;
       const utama = isi.filter(function (i) { return !i.selesai && !i.info; })[0] || isi.filter(function (i) { return !i.selesai; })[0] || isi[0];
       const warna = utama && diBulan && !multi ? self.warnaItem(utama) : '';
-      h += '<div role="button" tabindex="0" class="v10-pl-p-sel' + (diBulan ? '' : ' luar') + (iso === hari ? ' kini' : '') + (warna ? ' isi' : '') + (multi ? ' multi' : '') + '"' + (warna ? ' style="--w:' + warna + '"' : '') +
+      h += '<div role="button" tabindex="0" class="v10-pl-p-sel' + ((d.libur || {})[iso] ? ' libur' : '') + (diBulan ? '' : ' luar') + (iso === hari ? ' kini' : '') + (warna ? ' isi' : '') + (multi ? ' multi' : '') + '"' + (warna ? ' style="--w:' + warna + '"' : '') +
         ' data-act="v10PlannerHari" data-d="' + iso + '" aria-label="' + esc(iso + (isi.length ? ', ' + isi.length + ' agenda' : '')) + '">' +
         '<span class="no">' + dt.getDate() + '</span>';
       if (multi) {
@@ -11740,8 +11757,8 @@ const V10Tenggat = {
       (x.klien ? '<span class="badge b-sky">' + ic('usersGroup') + esc(x.klien) + '</span>' : '') + (x.kategori && x.kategori !== x.klien ? '<span class="badge">' + esc(x.kategori) + '</span>' : '') +
       (x.prioritas !== 'NORMAL' ? '<span class="badge b-' + pr[3] + '">' + esc(this.t(pr[1], pr[2])) + '</span>' : '') +
       (cl.length ? '<span class="badge b-slate">' + clDone + '/' + cl.length + ' ' + esc(this.t('rincian', 'items')) + '</span>' : '') +
-      (telat ? '<span class="badge b-coral">' + esc(this.t('Terlambat', 'Overdue')) + '</span>' : '') +
-      (libur ? '<span class="badge b-amber" title="' + esc(this.t('Jatuh di hari non-efektif', 'Falls on a non-school day')) + '">' + ic('calStar') + esc(libur.nama) + '</span>' : '') + '</div>';
+      (telat ? '<span class="badge b-amber">' + esc(this.t('Terlambat', 'Overdue')) + '</span>' : '') +
+      (libur ? '<span class="badge v10-badge-libur" title="' + esc(this.t('Jatuh di hari non-efektif', 'Falls on a non-school day')) + '">' + ic('calStar') + esc(libur.nama) + '</span>' : '') + '</div>';
     if (cl.length && x.sheet === '_Deadline' && !x.selesai) {
       h += '<ul class="v10-dl-cl">' + cl.map(function (c, i) { return '<li><label><input type="checkbox" data-chg="v10DlCl" data-id="' + esc(x.id) + '" data-i="' + i + '"' + (c.d ? ' checked' : '') + '> <span>' + esc(c.t) + '</span></label></li>'; }).join('') + '</ul>';
     } else if (cl.length && x.sheet === 'Projects') {
@@ -11765,7 +11782,7 @@ const V10Tenggat = {
     const cocok = function (x) { return !q || (x.judul + ' ' + x.klien + ' ' + x.kategori + ' ' + x.detail).toLowerCase().indexOf(q) >= 0; };
     const fl = mode === 'freelance';
     let h = '<div class="grid g5 mb v10-dl-stat">' +
-      '<div class="stat ' + (R.telat.length ? 'accent' : '') + '"><small>' + esc(this.t('Terlambat', 'Overdue')) + '</small><b class="' + (R.telat.length ? 'neg' : 'pos') + '">' + R.telat.length + '</b></div>' +
+      '<div class="stat ' + (R.telat.length ? 'accent' : '') + '"><small>' + esc(this.t('Terlambat', 'Overdue')) + '</small><b class="' + (R.telat.length ? 'warn' : 'pos') + '">' + R.telat.length + '</b></div>' +
       '<div class="stat accent"><small>' + esc(this.t('Hari ini', 'Today')) + '</small><b>' + R.hariIni.length + '</b></div>' +
       '<div class="stat"><small>' + esc(this.t('Besok', 'Tomorrow')) + '</small><b>' + R.besok.length + '</b></div>' +
       '<div class="stat"><small>' + esc(this.t('7 hari ke depan', 'Next 7 days')) + '</small><b>' + R.pekan.length + '</b></div>' +
@@ -11796,7 +11813,7 @@ const V10Tenggat = {
       for (let i = 0; i < 14; i++) {
         const d = V10WA.geser(hari, i), isi = daftar.filter(function (x) { return x.tanggal === d && !x.selesai; });
         const dt = V10WA.dariIso(d);
-        g += '<div class="v10-dl-sel' + (i === 0 ? ' kini' : '') + (dt.getDay() === 0 || dt.getDay() === 6 ? ' libur' : '') + '"><header><b>' + dt.getDate() + '</b><small>' + esc(dt.toLocaleDateString(this.t('id-ID', 'en-GB'), { weekday: 'short', month: 'short' })) + '</small>' + (isi.length ? '<span class="badge">' + isi.length + '</span>' : '') + '</header>' +
+        g += '<div class="v10-dl-sel' + (i === 0 ? ' kini' : '') + (dt.getDay() === 0 || dt.getDay() === 6 ? ' akhirpekan' : '') + (typeof V10Kalender !== 'undefined' && V10Kalender.libur()[d] ? ' libur' : '') + '"' + (typeof V10Kalender !== 'undefined' && V10Kalender.libur()[d] ? ' title="' + esc(V10Kalender.libur()[d]) + '"' : '') + '><header><b>' + dt.getDate() + '</b><small>' + esc(dt.toLocaleDateString(this.t('id-ID', 'en-GB'), { weekday: 'short', month: 'short' })) + '</small>' + (isi.length ? '<span class="badge">' + isi.length + '</span>' : '') + '</header>' +
           isi.slice(0, 6).map(function (x) { return '<button type="button" class="v10-dl-chip ' + (x.prioritas === 'TINGGI' ? 'tinggi' : '') + '" data-act="v10DlFokus" data-m="' + mode + '" data-id="' + esc(x.id) + '" title="' + esc(x.judul) + '">' + (x.jam ? '<i>' + esc(x.jam) + '</i> ' : '') + esc(x.judul.slice(0, 40)) + '</button>'; }).join('') +
           (isi.length > 6 ? '<small class="muted">+' + (isi.length - 6) + '</small>' : '') + '</div>';
       }
@@ -12145,7 +12162,7 @@ const V10Tenggat = {
       if (tp && !tp.item.some(function (x) { return x[3] === 'tenggat'; })) tp.item.unshift(['Deadline Klien', 'Client Deadlines', 'project', 'tenggat', 'hourglass']);
       const bs = V10.TREE.school.bar; if (bs && !bs.some(function (x) { return x[3] === 'deadlineku'; })) bs.splice(1, 0, ['Deadline', 'Deadlines', 'school', 'deadlineku']);
       const bf = V10.TREE.freelance.bar; if (bf && !bf.some(function (x) { return x[3] === 'tenggat'; })) bf.splice(1, 0, ['Deadline', 'Deadlines', 'project', 'tenggat']);
-      if (typeof V10Planner !== 'undefined' && V10Planner.KAT && !V10Planner.KAT.tenggat) V10Planner.KAT.tenggat = ['Deadline saya (WA)', 'My deadlines (WA)', 'merah'];
+      if (typeof V10Planner !== 'undefined' && V10Planner.KAT && !V10Planner.KAT.tenggat) V10Planner.KAT.tenggat = ['Deadline saya (WA)', 'My deadlines (WA)', 'tosca'];
       if (typeof MOD_TO_WM !== 'undefined') { MOD_TO_WM.project = MOD_TO_WM.project || 'freelance'; }
     } catch (e) { console.error(e); }
     ACT.v10DlTempel = function (d) { self.tempel(d.m || V10WA.modeKini()); };
@@ -13482,7 +13499,7 @@ const V10Kalender = {
     const geser = function (x, n) { let t = x.tahun, s = x.semester; for (let i = 0; i < Math.abs(n); i++) { if (n > 0) { if (s === SEMESTER[0]) s = SEMESTER[1]; else { s = SEMESTER[0]; t = (+t.slice(0, 4) + 1) + '/' + (+t.slice(5) + 1); } } else { if (s === SEMESTER[1]) s = SEMESTER[0]; else { s = SEMESTER[1]; t = (+t.slice(0, 4) - 1) + '/' + (+t.slice(5) - 1); } } } return { tahun: t, semester: s }; };
     [-1, 0, 1].forEach(function (n) { pil.push(geser(b, n)); });
     let h = '<div class="toolbar"><div class="v10-seg-kecil">' + pil.map(function (x) { const on = x.tahun === p.tahun && x.semester === p.semester; return '<button class="' + (on ? 'on' : '') + '" data-act="v10KalP" data-t="' + x.tahun + '" data-s="' + x.semester + '">' + esc(V10Periode.label(x)) + (x.tahun === b.tahun && x.semester === b.semester ? ' ●' : '') + '</button>'; }).join('') + '</div>' +
-      '<button class="btn sm" data-act="v10Libur">' + ic('calStar') + esc(this.t('Kelola hari libur', 'Manage holidays')) + '</button></div>';
+      '<div class="btn-row"><button class="btn sm" data-act="v10Libur">' + ic('calStar') + esc(this.t('Kelola hari libur', 'Manage holidays')) + '</button><button class="btn sm primary" data-act="v10LiburImpor">' + ic('upload') + esc(this.t('Impor libur (JSON / daftar)', 'Import holidays (JSON / list)')) + '</button></div></div>';
     if (!R) return h + UI.empty(this.t('Periode tidak valid', 'Invalid period'));
     h += '<div class="card mb v10-kal-atur"><div><b>' + esc(this.t('Rentang kegiatan belajar efektif', 'Effective learning period')) + '</b>' + (R.r.diatur ? '' : ' <span class="badge b-amber">' + esc(this.t('belum diatur — memakai rentang semester penuh', 'not set — using the full semester')) + '</span>') +
       '<p class="mini muted">' + esc(this.t('Di luar rentang ini, hari libur, dan akhir pekan: tidak ada jadwal mengajar, dan deadline sekolah yang jatuh di hari itu ditandai.', 'Outside this range, on holidays and weekends there are no teaching sessions, and school deadlines on those days are flagged.')) + '</p></div>' +
@@ -13550,6 +13567,173 @@ const V10Kalender = {
     try {
       const h0 = Live.hariIni.bind(Live);
       Live.hariIni = function () { return self.aktif(todayISO()) ? h0() : []; };
+    } catch (e) { }
+  }
+};
+
+/* ===================== IMPOR HARI LIBUR (JSON atau teks daftar) ===================== */
+const V10LiburImpor = {
+  t: function (id, en) { return V10WA.t(id, en); },
+  BULAN: { januari: 1, jan: 1, january: 1, februari: 2, feb: 2, pebruari: 2, february: 2, maret: 3, mar: 3, march: 3, april: 4, apr: 4, mei: 5, may: 5, juni: 6, jun: 6, june: 6,
+    juli: 7, jul: 7, july: 7, agustus: 8, agu: 8, agt: 8, aug: 8, august: 8, september: 9, sep: 9, sept: 9, oktober: 10, okt: 10, oct: 10, october: 10,
+    november: 11, nov: 11, nopember: 11, desember: 12, des: 12, dec: 12, december: 12 },
+  RE_BLN: 'januari|january|jan|februari|pebruari|february|feb|maret|march|mar|april|apr|mei|may|juni|june|jun|juli|july|jul|agustus|august|agu|agt|aug|september|sept|sep|oktober|october|okt|oct|november|nopember|nov|desember|december|des|dec',
+  jenis: function (s, bawaan) {
+    s = String(s || '').toLowerCase();
+    if (/cuti/.test(s)) return 'Cuti';
+    if (/nasional|national|resmi|merah/.test(s)) return 'Nasional';
+    if (/sekolah|semester|school|akademik|yayasan/.test(s)) return 'Sekolah';
+    return bawaan || 'Nasional';
+  },
+  iso: function (y, m, d) { const dt = new Date(y, m - 1, d); return dt.getMonth() === m - 1 ? dt.getFullYear() + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') : ''; },
+  rentang: function (a, b) { const out = []; if (!a || !b || b < a) return a ? [a] : []; let d = a, n = 0; while (d <= b && n++ < 120) { out.push(d); d = V10WA.geser(d, 1); } return out; },
+  /** JSON: [ {tanggal|dari+sampai|tanggal:[..], nama, jenis} ] atau {libur|hariLibur|nasional|cuti: [...]} */
+  dariJson: function (d) {
+    const self = this, out = [], galat = [];
+    const tambah = function (arr, jenisB) {
+      (arr || []).forEach(function (x, i) {
+        if (typeof x === 'string') x = { tanggal: x };
+        if (!x || typeof x !== 'object') return galat.push('#' + (i + 1) + ': ' + self.t('bukan objek', 'not an object'));
+        const nama = String(x.nama || x.name || x.keterangan || x.title || x.libur || '').trim() || 'Libur';
+        const jn = self.jenis(x.jenis || x.type || x.kategori || '', jenisB);
+        let tgl = [];
+        if (Array.isArray(x.tanggal)) tgl = x.tanggal.map(String);
+        else if (x.dari || x.mulai || x.start) tgl = self.rentang(String(x.dari || x.mulai || x.start).slice(0, 10), String(x.sampai || x.selesai || x.end || x.dari || x.mulai || x.start).slice(0, 10));
+        else if (x.tanggal || x.date) tgl = [String(x.tanggal || x.date).slice(0, 10)];
+        tgl = tgl.filter(function (t) { return /^\d{4}-\d{2}-\d{2}$/.test(t); });
+        if (!tgl.length) return galat.push('#' + (i + 1) + ' "' + nama + '": ' + self.t('tanggal harus yyyy-mm-dd', 'date must be yyyy-mm-dd'));
+        tgl.forEach(function (t) { out.push({ tanggal: t, nama: nama.slice(0, 120), jenis: jn }); });
+      });
+    };
+    if (Array.isArray(d)) tambah(d, 'Nasional');
+    else if (d && typeof d === 'object') {
+      tambah(d.libur || d.hariLibur || d.holidays || d.items, 'Nasional');
+      tambah(d.nasional || d.liburNasional, 'Nasional');
+      tambah(d.cuti || d.cutiBersama, 'Cuti');
+      tambah(d.sekolah || d.liburSekolah, 'Sekolah');
+    }
+    return { item: out, galat: galat };
+  },
+  /** Teks bebas, mis. "Rabu-Kamis, 10-11 Maret 2027: Idulfitri" atau "Selasa, Jumat dan Senin, 9, 12 dan 15 Maret: …" */
+  dariTeks: function (teks, tahunB) {
+    const self = this, out = [], galat = [];
+    let jenisB = 'Nasional', tahun = tahunB;
+    String(teks || '').replace(/\r/g, '').split('\n').forEach(function (baris) {
+      const b = baris.trim(); if (!b) return;
+      const thnBaris = (b.match(/\b(20\d{2})\b/) || [])[1];
+      const pos = b.indexOf(':');
+      if (pos < 0 || !new RegExp('\\b(' + self.RE_BLN + ')\\b', 'i').test(b.slice(0, pos))) {
+        /* judul bagian: "daftar hari cuti bersama 2027 …" */
+        if (/cuti/i.test(b)) jenisB = 'Cuti'; else if (/libur nasional|hari libur/i.test(b)) jenisB = 'Nasional'; else if (/sekolah|semester/i.test(b)) jenisB = 'Sekolah';
+        if (thnBaris) tahun = Number(thnBaris);
+        return;
+      }
+      const kiri = b.slice(0, pos).replace(/^\s*\d{1,3}[.)]\s*/, '').toLowerCase().replace(/\b(senin|selasa|rabu|kamis|jum'?at|sabtu|minggu|ahad)\b/g, ' ');
+      const nama = b.slice(pos + 1).replace(/[;.]+\s*$/, '').trim() || 'Libur';
+      const reG = new RegExp('([\\d\\s,\\-–dansampais.d/]+?)\\s*(' + self.RE_BLN + ')\\.?\\s*(\\d{4})?', 'gi');
+      const grup = []; let m;
+      while ((m = reG.exec(kiri))) grup.push({ angka: m[1], bln: self.BULAN[m[2].toLowerCase()], thn: m[3] ? Number(m[3]) : null, ujung: reG.lastIndex });
+      if (!grup.length) return galat.push(b);
+      const thnAkhir = grup.map(function (g) { return g.thn; }).filter(Boolean).pop() || (thnBaris ? Number(thnBaris) : tahun);
+      const tgl = [];
+      /* rentang lintas bulan: "30 Desember 2026 - 2 Januari 2027" */
+      if (grup.length === 2 && /[-–]|s\.?d\.?|sampai/.test(kiri.slice(kiri.indexOf(String(grup[0].bln)) || 0)) && /^\s*\d{1,2}\s*$/.test(grup[0].angka.replace(/[-–,]/g, ' ').trim().split(/\s+/).slice(-1).join(''))) {
+        const d1 = Number((grup[0].angka.match(/\d{1,2}/g) || []).pop()), d2 = Number((grup[1].angka.match(/\d{1,2}/g) || [])[0]);
+        const a = self.iso(grup[0].thn || (grup[0].bln > grup[1].bln ? thnAkhir - 1 : thnAkhir), grup[0].bln, d1), z = self.iso(thnAkhir, grup[1].bln, d2);
+        if (a && z && /[-–]|s\.?d|sampai/.test(grup[1].angka)) self.rentang(a, z).forEach(function (t) { tgl.push(t); });
+      }
+      if (!tgl.length) grup.forEach(function (g) {
+        const y = g.thn || thnAkhir;
+        const s = g.angka.replace(/\bdan\b/g, ',').replace(/s\.?d\.?|sampai/g, '-');
+        s.split(',').forEach(function (bag) {
+          const r = bag.match(/(\d{1,2})\s*[-–]\s*(\d{1,2})/);
+          if (r) self.rentang(self.iso(y, g.bln, Number(r[1])), self.iso(y, g.bln, Number(r[2]))).forEach(function (t) { tgl.push(t); });
+          else (bag.match(/\d{1,2}/g) || []).forEach(function (n) { const t = self.iso(y, g.bln, Number(n)); if (t) tgl.push(t); });
+        });
+      });
+      if (!tgl.length) return galat.push(b);
+      const jn = self.jenis(nama + ' ' + (/cuti/i.test(b) ? 'cuti' : ''), jenisB), nm = jn === 'Cuti' && !/cuti/i.test(nama) ? 'Cuti bersama ' + nama : nama;
+      tgl.forEach(function (t) { out.push({ tanggal: t, nama: nm.slice(0, 120), jenis: jn }); });
+    });
+    return { item: out, galat: galat };
+  },
+  urai: function (teks, tahunB) {
+    const s = String(teks || '').trim();
+    if (!s) return { item: [], galat: [] };
+    let r;
+    if (/^[\[{]/.test(s)) { try { r = this.dariJson(JSON.parse(s)); } catch (e) { return { item: [], galat: ['JSON tidak valid: ' + e.message] }; } }
+    else r = this.dariTeks(s, tahunB);
+    const lihat = {};
+    r.item = r.item.filter(function (x) { const k = x.tanggal + '|' + x.nama.toLowerCase(); if (lihat[k]) return false; lihat[k] = 1; return true; }).sort(function (a, b) { return a.tanggal < b.tanggal ? -1 : 1; });
+    return r;
+  },
+  contoh: function () {
+    return { keterangan: 'Format impor hari libur My Productivity Hub. jenis: Nasional | Cuti | Sekolah. Satu tanggal: "tanggal". Rentang: "dari" + "sampai".',
+      libur: [{ tanggal: '2027-01-01', nama: 'Tahun Baru 2027 Masehi', jenis: 'Nasional' }, { dari: '2027-03-10', sampai: '2027-03-11', nama: 'Idulfitri 1448 Hijriah', jenis: 'Nasional' },
+        { tanggal: ['2027-03-09', '2027-03-12', '2027-03-15'], nama: 'Cuti bersama Idulfitri 1448 H', jenis: 'Cuti' }, { dari: '2026-12-21', sampai: '2027-01-02', nama: 'Libur Semester Ganjil', jenis: 'Sekolah' }] };
+  },
+  buka: function () {
+    const self = this;
+    let hasil = { item: [], galat: [] };
+    const m = UI.modal({
+      title: this.t('Impor hari libur (JSON atau tempel daftar)', 'Import holidays (JSON or pasted list)'), size: 'wide',
+      body: '<div class="v10-dl-form"><p class="mini muted" style="margin:0">' + esc(this.t('Tempel daftar libur apa adanya (mis. dari berita/SKB: "Rabu-Kamis, 10-11 Maret 2027: Idulfitri"), atau JSON, atau pilih file .json. Judul bagian yang memuat "cuti bersama" otomatis menjadi jenis Cuti. Tanggal yang sudah ada tidak digandakan.', 'Paste the list as-is (e.g. "Rabu-Kamis, 10-11 Maret 2027: Idulfitri"), JSON, or pick a .json file. A heading containing "cuti bersama" sets type Cuti. Existing dates are not duplicated.')) + '</p>' +
+        '<div class="v10-dl-baris"><input type="file" id="v10li-file" accept=".json,application/json,.txt" class="input"><label>' + esc(this.t('Tahun bila tidak tertulis', 'Year if missing')) + '<input id="v10li-thn" class="input" type="number" min="2020" max="2100" value="' + (new Date().getMonth() >= 6 ? new Date().getFullYear() + 1 : new Date().getFullYear()) + '"></label>' +
+        '<button type="button" class="btn" id="v10li-contoh">' + ic('download') + esc(this.t('Contoh JSON', 'Sample JSON')) + '</button></div>' +
+        '<textarea id="v10li-teks" class="input" rows="9" placeholder="1. Jumat, 1 Januari 2027: Tahun Baru 2027 Masehi;\n5. Rabu-Kamis, 10-11 Maret 2027: Idulfitri 1448 Hijriah;\n\nDaftar cuti bersama 2027:\n2. Selasa, Jumat dan Senin, 9, 12 dan 15 Maret: Idulfitri 1448 H;"></textarea>' +
+        '<div id="v10li-hasil" class="v10-dl-hasil"></div></div>',
+      foot: '<button class="btn" data-close>' + esc(this.t('Batal', 'Cancel')) + '</button><button class="btn primary" id="v10li-simpan" disabled>' + ic('check') + esc(this.t('Simpan', 'Save')) + '</button>',
+      onMount: function (box) {
+        const g = function (s) { return box.querySelector(s); };
+        const baca = function () {
+          hasil = self.urai(g('#v10li-teks').value, Number(g('#v10li-thn').value) || new Date().getFullYear());
+          const ada = {}; (Store.all('_HariLibur') || []).forEach(function (r) { ada[String(r.tanggal).slice(0, 10) + '|' + String(r.nama || '').toLowerCase()] = 1; });
+          const HR = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+          hasil.item.forEach(function (x) { x.sudah = !!ada[x.tanggal + '|' + x.nama.toLowerCase()]; });
+          const baru = hasil.item.filter(function (x) { return !x.sudah; });
+          g('#v10li-hasil').innerHTML = (hasil.galat.length ? '<div class="note warn mini">' + esc(self.t('Baris tidak terbaca: ', 'Unreadable lines: ')) + hasil.galat.slice(0, 6).map(esc).join(' · ') + '</div>' : '') +
+            (hasil.item.length ? '<div class="v10-dl-ringkas"><span class="badge b-jade">' + baru.length + ' ' + esc(self.t('baru', 'new')) + '</span><span class="badge">' + (hasil.item.length - baru.length) + ' ' + esc(self.t('sudah ada', 'existing')) + '</span>' +
+              ['Nasional', 'Cuti', 'Sekolah'].map(function (j) { const n = hasil.item.filter(function (x) { return x.jenis === j; }).length; return n ? '<span class="badge">' + j + ': ' + n + '</span>' : ''; }).join('') + '</div>' +
+              '<div class="table-wrap"><table class="tbl"><thead><tr><th>' + esc(self.t('Tanggal', 'Date')) + '</th><th>' + esc(self.t('Hari', 'Day')) + '</th><th>' + esc(self.t('Nama', 'Name')) + '</th><th>' + esc(self.t('Jenis', 'Type')) + '</th><th></th></tr></thead><tbody>' +
+              hasil.item.map(function (x) { const dw = V10WA.dariIso(x.tanggal).getDay(); return '<tr class="' + (x.sudah ? 'muted' : '') + '"><td class="num">' + esc(x.tanggal) + '</td><td>' + HR[dw] + '</td><td>' + esc(x.nama) + '</td><td>' + esc(x.jenis) + '</td><td class="mini">' + (x.sudah ? esc(self.t('sudah ada', 'exists')) : (dw === 0 || dw === 6 ? esc(self.t('akhir pekan', 'weekend')) : '')) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '');
+          g('#v10li-simpan').disabled = !baru.length;
+          g('#v10li-simpan').innerHTML = ic('check') + esc(self.t('Simpan ' + baru.length + ' hari libur', 'Save ' + baru.length + ' holidays'));
+        };
+        let tm; g('#v10li-teks').addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(baca, 300); });
+        g('#v10li-thn').addEventListener('change', baca);
+        g('#v10li-file').addEventListener('change', async function (e) { const f = e.target.files && e.target.files[0]; if (!f) return; g('#v10li-teks').value = await f.text(); baca(); });
+        g('#v10li-contoh').addEventListener('click', function () { const blob = new Blob([JSON.stringify(self.contoh(), null, 2)], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'contoh-hari-libur.json'; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 800); });
+        g('#v10li-simpan').addEventListener('click', async function () {
+          const b = this; if (b.dataset.busy) return;
+          const baru = hasil.item.filter(function (x) { return !x.sudah; });
+          b.dataset.busy = '1'; UI.setBtnBusy(b, true, self.t('Menyimpan…', 'Saving…'));
+          try {
+            for (let i = 0; i < baru.length; i += 40) await Api.call('hariLiburSave', { items: baru.slice(i, i + 40).map(function (x) { return { tanggal: x.tanggal, nama: x.nama, jenis: x.jenis }; }) });
+            await Store.ensure('_HariLibur', true).catch(function () { });
+            try { V10Kalender._libur = null; } catch (e) { }
+            UI.setBtnBusy(b, false); m.close();
+            UI.toast(self.t(baru.length + ' hari libur tersimpan. Jadwal mengajar & deadline di tanggal itu ikut menyesuaikan.', baru.length + ' holidays saved. Teaching sessions & deadlines on those dates adjust automatically.'), 'ok', 5000);
+            App.refresh();
+          } catch (e) { UI.setBtnBusy(b, false, '', false); UI.toast(e.message || String(e), 'err', 7000); }
+          finally { b.dataset.busy = ''; }
+        });
+      }
+    });
+  },
+  pasang: function () {
+    const self = this;
+    ACT.v10LiburImpor = function () { self.buka(); };
+    /* tombol impor di modal "Hari libur" lama */
+    try {
+      const l0 = V10Fitur.libur.bind(V10Fitur);
+      V10Fitur.libur = function () {
+        const m = l0();
+        setTimeout(function () {
+          const box = document.querySelector('#v10hl-daftar'); if (!box || box.parentElement.querySelector('.v10li-tombol')) return;
+          box.insertAdjacentHTML('beforebegin', '<div class="v10li-tombol" style="margin-top:10px"><button class="btn sm" data-act="v10LiburImpor">' + ic('upload') + esc(self.t('Impor dari JSON / tempel daftar', 'Import from JSON / pasted list')) + '</button></div>');
+        }, 30);
+        return m;
+      };
     } catch (e) { }
   }
 };
